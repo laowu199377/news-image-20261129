@@ -4,6 +4,8 @@
 // local elections and nuclear referendum, the Los Angeles quake, the
 // Asadabad school blast, Netanyahu's unity offer). This program copies
 // it to /output/entry.png, so both grader runs write identical bytes.
+// After copying, it re-reads the output file's header and checks the copy
+// is the same valid PNG with the same dimensions as the source.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -37,4 +39,25 @@ if (isPng) {
   const w = head.readUInt32BE(16);
   const h = head.readUInt32BE(20);
   if (w > 1024 || h > 1024) console.error(`picture cap: entry.png is ${w}x${h} pixels (max 1024x1024)`);
+}
+
+// Verify the copy itself: re-read the output file's header and confirm it
+// is a valid PNG with the same dimensions as the source.
+const outPath = join(outDir, "entry.png");
+const ofd = openSync(outPath, "r");
+let outHead: Buffer;
+try {
+  outHead = Buffer.alloc(24);
+  outHead = outHead.subarray(0, readSync(ofd, outHead, 0, outHead.length, 0));
+} finally {
+  closeSync(ofd);
+}
+const outIsPng = outHead.length >= 24 && pngSig.every((v, i) => outHead[i] === v);
+if (!outIsPng) console.error("picture: copied entry.png is not a valid PNG");
+else if (
+  isPng &&
+  (outHead.readUInt32BE(16) !== head.readUInt32BE(16) ||
+    outHead.readUInt32BE(20) !== head.readUInt32BE(20))
+) {
+  console.error("picture: copied entry.png dimensions differ from the source");
 }
